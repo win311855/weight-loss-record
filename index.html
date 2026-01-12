@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>溫雅涵的減重人生</title>
+    <style>
+        :root {
+            --primary-color: #ff8fab; /* 溫柔粉 */
+            --secondary-color: #fb6f92;
+            --bg-color: #ffe5ec;
+            --text-color: #333;
+            --card-bg: #ffffff;
+            --success: #2a9d8f; /* 綠色：下降 */
+            --danger: #e76f51; /* 紅色：上升 */
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            color: var(--text-color);
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--secondary-color);
+            margin-bottom: 20px;
+        }
+
+        /* 輸入區域 */
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #fff0f3;
+            border-radius: 10px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            width: 100%;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-weight: bold;
+        }
+
+        .btn-save {
+            background-color: var(--secondary-color);
+            color: white;
+            flex: 2;
+        }
+
+        .btn-rest {
+            background-color: #a8a8a8;
+            color: white;
+            flex: 1;
+        }
+
+        .btn-save:hover { background-color: #d64066; }
+        .btn-rest:hover { background-color: #888; }
+
+        /* 系統訊息 */
+        #message-box {
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: bold;
+            display: none;
+        }
+
+        /* 表格樣式 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 12px 8px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .trend-down { color: var(--success); font-weight: bold; }
+        .trend-up { color: var(--danger); font-weight: bold; }
+        .no-exercise { color: #999; font-style: italic; }
+        
+        .delete-btn {
+            background: #ff4d4d;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>溫雅涵的減重人生</h1>
+
+    <div id="message-box"></div>
+
+    <div class="input-group">
+        <input type="date" id="dateInput">
+        <div class="input-row">
+            <input type="number" id="weightInput" placeholder="體重 (kg)" step="0.1">
+            <input type="number" id="fatInput" placeholder="體脂 (%)" step="0.1">
+        </div>
+        <div class="input-row">
+            <button class="btn-save" onclick="addRecord(true)">記錄數據</button>
+            <button class="btn-rest" onclick="addRecord(false)">今日休息(未運動)</button>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>日期</th>
+                <th>體重 / 體脂</th>
+                <th>變化率</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="recordList">
+            </tbody>
+    </table>
+</div>
+
+<script>
+    // 初始化：設定預設日期為今天
+    document.getElementById('dateInput').valueAsDate = new Date();
+
+    // 讀取 LocalStorage 資料，如果沒有則初始化為空陣列
+    let records = JSON.parse(localStorage.getItem('wenYahanWeightData')) || [];
+
+    // 渲染頁面
+    renderRecords();
+
+    function addRecord(hasData) {
+        const date = document.getElementById('dateInput').value;
+        const weight = parseFloat(document.getElementById('weightInput').value);
+        const fat = parseFloat(document.getElementById('fatInput').value);
+
+        if (!date) {
+            alert("請選擇日期！");
+            return;
+        }
+
+        if (hasData && (isNaN(weight) || isNaN(fat))) {
+            alert("請輸入正確的數值，或者選擇「今日休息」");
+            return;
+        }
+
+        // 建立新的一筆資料物件
+        const newRecord = {
+            id: Date.now(), // 使用時間戳當作唯一 ID
+            date: date,
+            type: hasData ? 'data' : 'rest', // data=有數據, rest=未運動
+            weight: hasData ? weight : null,
+            fat: hasData ? fat : null
+        };
+
+        // 將新資料加入陣列並重新排序 (依日期)
+        records.push(newRecord);
+        records.sort((a, b) => new Date(b.date) - new Date(a.date)); // 日期新的在上面
+
+        // 存入 LocalStorage
+        saveToLocal();
+        
+        // 重新渲染並分析
+        renderRecords();
+        analyzeTrend();
+
+        // 清空輸入框 (保留日期)
+        document.getElementById('weightInput').value = '';
+        document.getElementById('fatInput').value = '';
+    }
+
+    function deleteRecord(id) {
+        if(confirm('確定要刪除這筆紀錄嗎？')) {
+            records = records.filter(r => r.id !== id);
+            saveToLocal();
+            renderRecords();
+        }
+    }
+
+    function saveToLocal() {
+        localStorage.setItem('wenYahanWeightData', JSON.stringify(records));
+    }
+
+    function renderRecords() {
+        const list = document.getElementById('recordList');
+        list.innerHTML = '';
+
+        // 我們需要反轉陣列來計算變化率 (因為顯示時是新的在上面，但計算要跟舊的比)
+        // 這裡為了顯示方便，我們直接在 loop 中處理
+        // 為了計算變化，我們需要找到「這一筆」的「上一筆有效數據」
+        
+        records.forEach((record, index) => {
+            let row = document.createElement('tr');
+            
+            // 尋找上一筆有效數據 (因為 records 是依日期降序排列，所以往後找 index + n)
+            let prevRecord = null;
+            for (let i = index + 1; i < records.length; i++) {
+                if (records[i].type === 'data') {
+                    prevRecord = records[i];
+                    break;
+                }
+            }
+
+            let weightDisplay = '';
+            let trendDisplay = '-';
+
+            if (record.type === 'rest') {
+                weightDisplay = `<span class="no-exercise">未運動 / 休息日</span>`;
+            } else {
+                weightDisplay = `<div>${record.weight} kg</div><div style="font-size:0.8em;color:#666">${record.fat}%</div>`;
+                
+                // 計算變化率
+                if (prevRecord) {
+                    const wDiff = record.weight - prevRecord.weight;
+                    const wPercent = ((wDiff / prevRecord.weight) * 100).toFixed(1);
+                    
+                    let colorClass = wDiff > 0 ? 'trend-up' : (wDiff < 0 ? 'trend-down' : '');
+                    let arrow = wDiff > 0 ? '▲' : (wDiff < 0 ? '▼' : '-');
+                    
+                    trendDisplay = `<span class="${colorClass}">${arrow} ${Math.abs(wPercent)}%</span>`;
+                } else {
+                    trendDisplay = '<span style="color:#999">初始</span>';
+                }
+            }
+
+            row.innerHTML = `
+                <td>${record.date}</td>
+                <td>${weightDisplay}</td>
+                <td>${trendDisplay}</td>
+                <td><button class="delete-btn" onclick="deleteRecord(${record.id})">刪除</button></td>
+            `;
+            list.appendChild(row);
+        });
+    }
+
+    function analyzeTrend() {
+        // 取得最近的有數據的紀錄
+        const validRecords = records.filter(r => r.type === 'data');
+        const msgBox = document.getElementById('message-box');
+        
+        if (validRecords.length < 3) {
+            msgBox.style.display = 'none';
+            return;
+        }
+
+        // 取出最近三筆：[最新, 前一筆, 前前一筆]
+        const r1 = validRecords[0];
+        const r2 = validRecords[1];
+        const r3 = validRecords[2];
+
+        // 判斷持續遞減 (最新 < 前一筆 且 前一筆 < 前前一筆)
+        if (r1.weight < r2.weight && r2.weight < r3.weight) {
+            msgBox.innerHTML = "✨ 太棒了！體重持續下降中，雅涵妳是女神！繼續保持！ ✨";
+            msgBox.style.background = "#d8f3dc";
+            msgBox.style.color = "#1b4332";
+            msgBox.style.display = 'block';
+        }
+        // 判斷持續遞增 (最新 > 前一筆 且 前一筆 > 前前一筆)
+        else if (r1.weight > r2.weight && r2.weight > r3.weight) {
+            msgBox.innerHTML = "⚠️ 體重連續上升囉！是不是最近吃太好了？要注意控制喔！ ⚠️";
+            msgBox.style.background = "#ffccd5";
+            msgBox.style.color = "#800f2f";
+            msgBox.style.display = 'block';
+        } else {
+            msgBox.style.display = 'none';
+        }
+    }
+</script>
+
+</body>
+</html>
